@@ -33,10 +33,10 @@ const (
 // node's values into CreateVolumeRequest.AccessibilityRequirements.
 const (
 	// CloudProviderKey identifies the cloud detected by the Stratus node plugin.
-	CloudProviderKey = "topology.stratus.csi.k8s.io/cloud-provider"
+	CloudProviderKey = "topology.stratus.yimtun.github.io/cloud-provider"
 
 	// ZoneKey identifies the physical cloud availability zone of the node.
-	ZoneKey = "topology.stratus.csi.k8s.io/zone"
+	ZoneKey = "topology.stratus.yimtun.github.io/zone"
 )
 
 // CSINameTagKey is the cloud tag/label under which implementations store the CSI
