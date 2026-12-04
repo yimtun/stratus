@@ -43,6 +43,10 @@ func (n *nodeServer) NodeStageVolume(ctx context.Context, req *csi.NodeStageVolu
 		return nil, status.Error(codes.InvalidArgument, "volume id, staging path and capability are required")
 	}
 
+	if err := requireMountCapabilities(req.GetVolumeCapability()); err != nil {
+		return nil, err
+	}
+
 	devicePath, err := resolveDevice(req.GetPublishContext())
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "%v", err)
@@ -90,6 +94,10 @@ func (n *nodeServer) NodePublishVolume(ctx context.Context, req *csi.NodePublish
 	targetPath := req.GetTargetPath()
 	if req.GetVolumeId() == "" || stagingPath == "" || targetPath == "" {
 		return nil, status.Error(codes.InvalidArgument, "volume id, staging path and target path are required")
+	}
+
+	if err := requireMountCapabilities(req.GetVolumeCapability()); err != nil {
+		return nil, err
 	}
 
 	if err := os.MkdirAll(targetPath, 0o750); err != nil {
@@ -151,6 +159,11 @@ func (n *nodeServer) NodeGetCapabilities(context.Context, *csi.NodeGetCapabiliti
 func (n *nodeServer) NodeExpandVolume(ctx context.Context, req *csi.NodeExpandVolumeRequest) (*csi.NodeExpandVolumeResponse, error) {
 	if req.GetVolumeId() == "" || req.GetVolumePath() == "" {
 		return nil, status.Error(codes.InvalidArgument, "volume id and volume path are required")
+	}
+	if cap := req.GetVolumeCapability(); cap != nil {
+		if err := requireMountCapabilities(cap); err != nil {
+			return nil, err
+		}
 	}
 	provider, _, diskID, err := cloud.DecodeVolumeHandle(req.GetVolumeId())
 	if err != nil {

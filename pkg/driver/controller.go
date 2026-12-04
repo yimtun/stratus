@@ -15,6 +15,17 @@ import (
 
 const giB = 1 << 30
 
+const mountOnlyMessage = "Stratus supports only filesystem (mount) volumes"
+
+func requireMountCapabilities(caps ...*csi.VolumeCapability) error {
+	for _, capability := range caps {
+		if capability.GetMount() == nil {
+			return status.Error(codes.InvalidArgument, mountOnlyMessage)
+		}
+	}
+	return nil
+}
+
 // controllerServer implements the cloud-branching half of the driver.
 type controllerServer struct {
 	csi.UnimplementedControllerServer
@@ -34,6 +45,10 @@ func (c *controllerServer) CreateVolume(ctx context.Context, req *csi.CreateVolu
 	}
 	if len(req.GetVolumeCapabilities()) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "volume capabilities are required")
+	}
+
+	if err := requireMountCapabilities(req.GetVolumeCapabilities()...); err != nil {
+		return nil, err
 	}
 
 	reqs := req.GetAccessibilityRequirements()
@@ -141,6 +156,9 @@ func (c *controllerServer) ControllerPublishVolume(ctx context.Context, req *csi
 	if req.GetNodeId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "node id is required")
 	}
+	if err := requireMountCapabilities(req.GetVolumeCapability()); err != nil {
+		return nil, err
+	}
 	cl, err := c.mgr.Get(provider)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
@@ -178,6 +196,11 @@ func (c *controllerServer) ControllerUnpublishVolume(ctx context.Context, req *c
 // ControllerExpandVolume grows the underlying cloud disk. The filesystem is
 // resized separately by NodeExpandVolume, so NodeExpansionRequired is true.
 func (c *controllerServer) ControllerExpandVolume(ctx context.Context, req *csi.ControllerExpandVolumeRequest) (*csi.ControllerExpandVolumeResponse, error) {
+	if cap := req.GetVolumeCapability(); cap != nil {
+		if err := requireMountCapabilities(cap); err != nil {
+			return nil, err
+		}
+	}
 	provider, zone, diskID, err := cloud.DecodeVolumeHandle(req.GetVolumeId())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
@@ -244,6 +267,9 @@ func (c *controllerServer) DeleteSnapshot(ctx context.Context, req *csi.DeleteSn
 func (c *controllerServer) ValidateVolumeCapabilities(ctx context.Context, req *csi.ValidateVolumeCapabilitiesRequest) (*csi.ValidateVolumeCapabilitiesResponse, error) {
 	if req.GetVolumeId() == "" || len(req.GetVolumeCapabilities()) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "volume id and capabilities are required")
+	}
+	if err := requireMountCapabilities(req.GetVolumeCapabilities()...); err != nil {
+		return &csi.ValidateVolumeCapabilitiesResponse{Message: mountOnlyMessage}, nil
 	}
 	return &csi.ValidateVolumeCapabilitiesResponse{
 		Confirmed: &csi.ValidateVolumeCapabilitiesResponse_Confirmed{
