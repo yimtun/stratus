@@ -1,0 +1,37 @@
+# Local sessions and tool settings
+/session
+/.claude/settings.local.json
+/.codex/
+/.agents/
+
+# Local credentials and cluster access
+/.aws/
+/.kube/
+/.ssh/
+/.docker/config.json
+.env
+.env.*
+!.env.example
+deploy/secret.yaml
+cloud-credentials.yaml
+kubeconfig
+admin.conf
+my_key
+id_rsa
+id_ed25519
+*.key
+*.pem
+wireguard/privatekey
+
+# Generated deployment inputs and state
+hosts.ini
+stratus-vars.yaml
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+
+# Local Go builds
+/bin/

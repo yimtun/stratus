@@ -1,0 +1,77 @@
+name: Publish Stratus image
+
+on:
+  push:
+    tags: ['*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      TCR_REGISTRY: ${{ vars.TCR_REGISTRY || 'krccr.ccs.tencentyun.com' }}
+      TCR_IMAGE: ${{ vars.TCR_IMAGE || 'yimtune/stratus' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine image tags and driver version
+        id: image
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="sha-${GITHUB_SHA}"
+          tags=("$version")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+              echo "::error::Git tag cannot be used as a container image tag"
+              exit 1
+            fi
+            version="$GITHUB_REF_NAME"
+            tags+=("$version")
+          elif [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+            tags+=(latest)
+          fi
+          {
+            echo "version=$version"
+            echo 'tags<<EOF_TAGS'
+            for repo in docker.io/yimtune/stratus "$TCR_REGISTRY/$TCR_IMAGE"; do
+              for tag in "${tags[@]}"; do
+                echo "$repo:$tag"
+              done
+            done
+            echo 'EOF_TAGS'
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Log in to Tencent Cloud Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.TCR_REGISTRY }}
+          username: ${{ secrets.TCR_USERNAME }}
+          password: ${{ secrets.TCR_PASSWORD }}
+
+      - name: Build and publish to both registries
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: TAG=${{ steps.image.outputs.version }}
+          tags: ${{ steps.image.outputs.tags }}
+          provenance: false
+          sbom: false
+          push: true
