@@ -50,6 +50,8 @@ var providers = []cloudProvider{
 	&tencentProvider{},
 	&alibabaProvider{},
 	&awsProvider{},
+	&gcpProvider{},
+	&azureProvider{},
 }
 
 // GetInstanceMetadata detects the cloud provider and returns instance metadata.

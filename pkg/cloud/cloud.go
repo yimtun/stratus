@@ -21,6 +21,8 @@ type Provider string
 
 const (
 	AWS          Provider = "aws"
+	GCP          Provider = "gcp"
+	Azure        Provider = "azure"
 	AlibabaCloud Provider = "alibabacloud"
 	TencentCloud Provider = "tencentcloud"
 )

@@ -152,11 +152,19 @@ func (n *nodeServer) NodeExpandVolume(ctx context.Context, req *csi.NodeExpandVo
 	if req.GetVolumeId() == "" || req.GetVolumePath() == "" {
 		return nil, status.Error(codes.InvalidArgument, "volume id and volume path are required")
 	}
-	_, _, diskID, err := cloud.DecodeVolumeHandle(req.GetVolumeId())
+	provider, _, diskID, err := cloud.DecodeVolumeHandle(req.GetVolumeId())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
-	devicePath := findByIDSerial(diskID)
+	var devicePath string
+	if provider == cloud.Azure || provider == cloud.GCP {
+		devicePath, _, err = mount.GetDeviceNameFromMount(n.mounter.Interface, req.GetVolumePath())
+		if err != nil || !strings.HasPrefix(devicePath, "/dev/") {
+			return nil, status.Errorf(codes.FailedPrecondition, "cannot resolve mounted block device for %s", req.GetVolumePath())
+		}
+	} else {
+		devicePath = findByIDSerial(diskID)
+	}
 	if devicePath == "" {
 		return nil, status.Errorf(codes.Internal, "could not find device for volume %s", req.GetVolumeId())
 	}
@@ -213,7 +221,7 @@ func resolveDevice(publishCtx map[string]string) (string, error) {
 
 	deadline := time.Now().Add(deviceSettleTimeout)
 	for {
-		if serial != "" {
+		if serial != "" && !strings.HasPrefix(explicit, "/dev/disk/azure/") && !strings.HasPrefix(explicit, "/dev/disk/by-id/google-") {
 			if dev := findByIDSerial(serial); dev != "" {
 				return dev, nil
 			}

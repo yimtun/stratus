@@ -22,6 +22,8 @@ import (
 	// provider into the cloud registry.
 	_ "github.com/stratus/csi-driver/pkg/cloud/alibabacloud"
 	_ "github.com/stratus/csi-driver/pkg/cloud/aws"
+	_ "github.com/stratus/csi-driver/pkg/cloud/azure"
+	_ "github.com/stratus/csi-driver/pkg/cloud/gcp"
 	"github.com/stratus/csi-driver/pkg/cloud/metadata"
 	_ "github.com/stratus/csi-driver/pkg/cloud/tencentcloud"
 	"github.com/stratus/csi-driver/pkg/driver"
