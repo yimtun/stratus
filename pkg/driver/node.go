@@ -247,7 +247,16 @@ func findByIDSerial(serial string) string {
 	}
 	want := normalizeSerial(serial)
 	for _, e := range entries {
-		if !strings.Contains(normalizeSerial(e.Name()), want) {
+		name := e.Name()
+		const aliNVMe = "nvme-Alibaba_Cloud_Elastic_Block_Storage_"
+		if suffix, ok := strings.CutPrefix(name, aliNVMe); ok && strings.HasPrefix(serial, "d-") {
+			// Alibaba NVMe exposes the disk ID without its API prefix. Match
+			// only the whole disk, including udev's namespace-1 alias.
+			id := strings.TrimPrefix(serial, "d-")
+			if id == "" || (suffix != id && suffix != id+"_1") {
+				continue
+			}
+		} else if !strings.Contains(normalizeSerial(name), want) {
 			continue
 		}
 		dev, err := filepath.EvalSymlinks(filepath.Join(devByID, e.Name()))
